@@ -95,5 +95,7 @@ void loop() {
 
         train_print(train_1, buf, sizeof(buf));
         Serial.println(buf);
+
+        Serial.println(static_cast<u8>(Track1::GRAPH.search(0, 1)));
     }
 }
