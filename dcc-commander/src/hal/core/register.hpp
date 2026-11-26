@@ -4,6 +4,7 @@
 namespace HAL {
 using namespace types;
 
+
 template <uintptr_t Address, typename T>
 struct Register {
     using ValueType = T;
@@ -68,5 +69,16 @@ struct WriteLens {
         Reg::write(current);
     }
 };
+
+// Inverting decorator
+template<typename Reg>
+struct InvertingLens {
+    using ValueType = typename Reg::ValueType;
+
+    static constexpr ValueType read() {
+        return ~Reg::read();
+    }
+};
+
 
 } // namespace HAL

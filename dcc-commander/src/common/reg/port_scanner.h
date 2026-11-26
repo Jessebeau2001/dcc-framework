@@ -42,3 +42,8 @@ struct PortDebouncer {
         s.value ^= stable_mask;                         // Merge the stable bits onto the known good value
     }
 };
+
+namespace HAL {
+    
+} // namespace HAL
+

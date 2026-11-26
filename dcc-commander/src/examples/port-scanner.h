@@ -9,18 +9,13 @@
 
 #include <Arduino.h>
 
-using IO_Left = platform::avr::GPIO_B;
+using IO_Left   = platform::avr::GPIO_B; // Pins 
 using IO_Center = platform::avr::GPIO_C;
-using IO_Right = platform::avr::GPIO_D;
+using IO_Right  = platform::avr::GPIO_D;
 
-auto station_debouncer = train::StationPortDebouncer<
-    IO_Left::PIN,
-    IO_Center::PIN,
-    IO_Right::PIN>();
-
-using DebouncerLeft   = PortDebouncer<IO_Left::PIN>;
-using DebouncerCenter = PortDebouncer<IO_Center::PIN>;
-using DebouncerRight  = PortDebouncer<IO_Right::PIN>;
+using DebouncerLeft   = PortDebouncer<HAL::InvertingLens<IO_Left::PIN>>;
+using DebouncerCenter = PortDebouncer<HAL::InvertingLens<IO_Center::PIN>>;
+using DebouncerRight  = PortDebouncer<HAL::InvertingLens<IO_Right::PIN>>;
 
 using DebounceState8 = DebounceState<u8>;
 
@@ -34,7 +29,7 @@ using BindingRight   = DebounceState8::Binding<debounce_state_right>;
 
 // Simple helper that auto binds shared ID for sensor and pin index to virtual regs
 template <u8 Id>
-using SimpleStation = train::StaticStation<Id, train::TripletView<Id, BindingLeft, BindingCenter, BindingRight>>;
+using SimpleStation = train::Station<Id, train::TripletView<Id, BindingLeft, BindingCenter, BindingRight>>;
 
 using Station0 = SimpleStation<0>;
 using Station1 = SimpleStation<1>;
@@ -54,15 +49,28 @@ train::TrainState train_2 = train::TrainState{};
 void setup() {
     Serial.begin(115200);
 
-    HAL::io_configure<IO_Left  >(HAL::IOMode::Input);
-    HAL::io_configure<IO_Center>(HAL::IOMode::Input);
-    HAL::io_configure<IO_Right >(HAL::IOMode::Input);
+    HAL::io_configure<IO_Left  >(HAL::IOMode::InputPullup);
+    HAL::io_configure<IO_Center>(HAL::IOMode::InputPullup);
+    HAL::io_configure<IO_Right >(HAL::IOMode::InputPullup);
 }
 
 auto clock = util::Clock<1000>{};
 
+void train_print(const train::TrainState& train, char* out, size_t n) {
+    snprintf(out, n,
+        "Station:        %d\n"
+        "Station Rel:    %d\n"
+        "Drive Mode:     %d\n"
+        "Target Station: %d\n",
+        train.current_station_id,
+        static_cast<u8>(train.current_station_rel)-1,
+        static_cast<u8>(train.drive_state),
+        train.target_station
+    );
+}
+
 void loop() {
-    // First bulk debounce all 3x8 input pins
+    // First bulk debounce all 3x8 input registers
     DebouncerLeft  ::update(debounce_state_left);
     DebouncerCenter::update(debounce_state_center);
     DebouncerRight ::update(debounce_state_right);
@@ -71,7 +79,21 @@ void loop() {
     Track1::resolve_train_position(train_1);
     Track2::resolve_train_position(train_2);
 
+    
     if (clock.update(millis())) {
-        // Todo show some debug output
+        char buf[100];
+        
+        util::format_bits(debounce_state_left.value, buf);
+        Serial.print("L");
+        Serial.print(buf);
+        util::format_bits(debounce_state_center.value, buf);
+        Serial.print(" C");
+        Serial.print(buf);
+        util::format_bits(debounce_state_right.value, buf);
+        Serial.print(" R");
+        Serial.println(buf);
+
+        train_print(train_1, buf, sizeof(buf));
+        Serial.println(buf);
     }
 }

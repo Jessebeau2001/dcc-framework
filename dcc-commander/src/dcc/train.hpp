@@ -1,19 +1,39 @@
 #pragma once
 
-#include <dcc/types.h>
-#include <dcc/station.hpp>
+#include <types.h>
+#include <common/handle.h>
 
 namespace train {
+    enum StationOcupancy {
+        EMPTY,
+        LEFT,
+        OCCUPIED,
+        RIGHT
+    };
+
     enum class DriveState : u8 {
         Docked,
         DrivingForward,
         DrivingBackward
     };
 
-    enum class RelativeDirection {
+    enum class RelativeDirection : u8{
         Left,
         Center,
         Right
+    };
+
+    template <size_t SharedIndex, typename RegLeft, typename RegCenter, typename RegRight>
+    struct TripletView {
+        using PinLeft   = View<RegLeft, SharedIndex>;
+        using PinCenter = View<RegCenter, SharedIndex>;
+        using PinRight  = View<RegRight, SharedIndex>;
+    };
+
+    template <u8 Id, typename Sensors_>
+    struct Station {
+        static constexpr u8 ID = Id;
+        using Sensors = Sensors_;
     };
 
     struct TrainState {
@@ -26,45 +46,23 @@ namespace train {
         u8         target_station;
     };
 
-
-    template <u8 Size>
-    class TrackScanner {
-        const Station* stations[Size];
-
-    public:
-        constexpr TrackScanner(const Station *const (&init)[Size]) : stations{} {
-            for (u8 i = 0; i < Size; ++i) {
-                stations[i] = init[i];
-            }
+    template <typename StationSensor>
+    StationOcupancy static_scan() {
+        if (StationSensor::PinLeft::is_set() != 0) {
+            return StationOcupancy::LEFT;
+        } else if (StationSensor::PinCenter::is_set() != 0) {
+            return StationOcupancy::OCCUPIED;
+        } else if (StationSensor::PinRight::is_set() != 0) {
+            return StationOcupancy::RIGHT;
+        } else {
+            return StationOcupancy::EMPTY;
         }
+    }
 
-        void write_train(TrainState& train) const {
-            for (u8 i = 0; i < Size; i++) {
-                const Station& current_station = *stations[i];
-                auto occupancy = station_check_occupancy(current_station);
-
-                switch (occupancy) {
-                case StationOcupancy::EMPTY:
-                    continue;
-                case StationOcupancy::LEFT:
-                    train.current_station_rel = RelativeDirection::Left;
-                    break;
-                case StationOcupancy::OCCUPIED:
-                    train.current_station_rel = RelativeDirection::Center;
-                    break;
-                case StationOcupancy::RIGHT:
-                    train.current_station_rel = RelativeDirection::Right;
-                    break;
-                }
-
-                train.current_station_id = current_station.id;
-            }
-        }
-    };
 
     template<typename StationType>
     static constexpr void resolve_position(TrainState& train) {
-        auto occupancy = station_static_scan<typename StationType::Sensors>();
+        auto occupancy = static_scan<typename StationType::Sensors>();
 
         switch (occupancy) {
         case StationOcupancy::EMPTY:

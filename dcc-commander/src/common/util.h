@@ -16,4 +16,11 @@ namespace util {
             return true;
         }
     };
+
+    void format_bits(u8 byte, char* out) {
+        for (u8 i = 0; i < 8; ++i) {
+            out[i] = (byte & (0x80 >> i)) ? '1' : '0';
+        }
+        out[8] = '\0';
+    }
 }
