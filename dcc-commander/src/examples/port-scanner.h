@@ -1,6 +1,6 @@
 #pragma once
 
-#include <common/reg/port_scanner.h>
+#include <common/debounce.hpp>
 #include <hal/core/dynamic.h>
 #include <dcc/train.hpp>
 #include <common/util.h>
@@ -13,11 +13,11 @@ using IO_Left   = platform::avr::GPIO_B; // Pins
 using IO_Center = platform::avr::GPIO_C;
 using IO_Right  = platform::avr::GPIO_D;
 
-using DebouncerLeft   = PortDebouncer<HAL::InvertingLens<IO_Left::PIN>>;
-using DebouncerCenter = PortDebouncer<HAL::InvertingLens<IO_Center::PIN>>;
-using DebouncerRight  = PortDebouncer<HAL::InvertingLens<IO_Right::PIN>>;
+using DebouncerLeft   = lib::ParralelDebouncer<HAL::InvertingLens<IO_Left::PIN>>;
+using DebouncerCenter = lib::ParralelDebouncer<HAL::InvertingLens<IO_Center::PIN>>;
+using DebouncerRight  = lib::ParralelDebouncer<HAL::InvertingLens<IO_Right::PIN>>;
 
-using DebounceState8 = DebounceState<u8>;
+using DebounceState8 = lib::DebounceState<u8>;
 
 auto debounce_state_left      = DebounceState8{};
 auto debounce_state_center    = DebounceState8{};
